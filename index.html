@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pad Footing Designer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117;--panel:#181b24;--panel2:#1e2230;--border:#262a36;--border2:#363b4a;
+  --accent:#e8c547;--accent2:#4fc3a1;--red:#e85d47;--warn:#e8943a;
+  --text:#e0e2e8;--dim:#7a7f8e;
+  --ok:#4fc3a1;--fail:#e85d47;
+  --mono:'JetBrains Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+
+/* ── HEADER ── */
+.hdr{background:var(--panel);border-bottom:2px solid var(--accent);padding:12px 22px;display:flex;align-items:center;gap:14px;flex-shrink:0;}
+.hdr h1{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--accent);letter-spacing:.1em;}
+.hdr span{font-size:11px;color:var(--dim);font-family:var(--mono);}
+
+/* ── LAYOUT ── */
+.layout{display:grid;grid-template-columns:360px 1fr;flex:1;min-height:0;}
+
+/* ── PANEL ── */
+.panel{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.scroll{overflow-y:auto;flex:1;}
+.scroll::-webkit-scrollbar{width:3px;}
+.scroll::-webkit-scrollbar-thumb{background:var(--border2);}
+
+.sh{padding:9px 16px 7px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--accent);text-transform:uppercase;background:var(--panel2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:2;}
+
+.fg{padding:11px 16px;border-bottom:1px solid var(--border);}
+.row{display:grid;gap:8px;margin-bottom:0;}
+.row.c2{grid-template-columns:1fr 1fr;}
+.row.c3{grid-template-columns:1fr 1fr 1fr;}
+.row+.row{margin-top:8px;}
+.f{display:flex;flex-direction:column;gap:3px;}
+.f label{font-size:10px;color:var(--dim);font-family:var(--mono);letter-spacing:.04em;}
+.f input,.f select{background:var(--bg);border:1px solid var(--border2);border-radius:3px;padding:6px 9px;color:var(--text);font-family:var(--mono);font-size:12px;outline:none;transition:border-color .15s;width:100%;}
+.f input:focus,.f select:focus{border-color:var(--accent);}
+
+/* toggles */
+.tog{display:flex;margin-bottom:8px;}
+.tog button{flex:1;padding:6px 4px;font-family:var(--mono);font-size:10px;background:var(--bg);border:1px solid var(--border2);color:var(--dim);cursor:pointer;transition:all .15s;letter-spacing:.04em;}
+.tog button:first-child{border-radius:3px 0 0 3px;}
+.tog button:last-child{border-radius:0 3px 3px 0;}
+.tog button:not(:first-child):not(:last-child){border-radius:0;}
+.tog button.on{background:var(--accent);color:#111;border-color:var(--accent);font-weight:700;}
+
+/* bar size grid */
+.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:8px;}
+.bb{padding:5px 2px;font-family:var(--mono);font-size:10px;background:var(--bg);border:1px solid var(--border2);color:var(--dim);cursor:pointer;border-radius:3px;text-align:center;transition:all .15s;}
+.bb.on{background:var(--red);color:#fff;border-color:var(--red);font-weight:700;}
+
+/* end treatment select as segmented */
+.ets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;}
+.ets select{background:var(--bg);border:1px solid var(--border2);border-radius:3px;padding:5px 8px;color:var(--text);font-family:var(--mono);font-size:10px;outline:none;}
+
+/* results */
+.res{padding:12px 16px;}
+.rb{margin-bottom:10px;}
+.rl{font-size:10px;color:var(--dim);font-family:var(--mono);letter-spacing:.07em;margin-bottom:5px;}
+.rr{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;}
+.rn{font-size:11px;color:var(--dim);}
+.rv{font-family:var(--mono);font-size:12px;color:var(--text);}
+.rv.ok{color:var(--ok);}
+.rv.wa{color:var(--warn);}
+.rv.fa{color:var(--fail);}
+.ub{height:3px;background:var(--border);border-radius:2px;margin-top:2px;margin-bottom:5px;overflow:hidden;}
+.uf{height:100%;border-radius:2px;transition:width .3s;}
+.pill{display:inline-block;padding:2px 9px;border-radius:12px;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.07em;}
+.pill.ok{background:rgba(79,195,161,.12);color:var(--ok);border:1px solid var(--ok);}
+.pill.fa{background:rgba(232,93,71,.12);color:var(--fail);border:1px solid var(--fail);}
+.pill.wa{background:rgba(232,148,58,.12);color:var(--warn);border:1px solid var(--warn);}
+.sep{height:1px;background:var(--border);margin:7px 0;}
+.tip{font-size:10px;color:var(--warn);font-family:var(--mono);margin-top:3px;}
+
+/* footer */
+.foot{padding:10px 16px;border-top:1px solid var(--border);background:var(--panel);flex-shrink:0;display:flex;gap:8px;}
+.btn{flex:1;padding:9px;font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.06em;border:none;border-radius:3px;cursor:pointer;transition:opacity .15s;}
+.btn:hover{opacity:.85;}
+.btn.primary{background:var(--accent);color:#111;}
+.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border2);}
+
+/* ── CANVAS AREA ── */
+.carea{display:flex;flex-direction:column;overflow:hidden;}
+.ctb{background:var(--panel2);border-bottom:1px solid var(--border);padding:8px 16px;display:flex;align-items:center;gap:8px;}
+.vtab{padding:5px 14px;font-family:var(--mono);font-size:10px;background:var(--bg);border:1px solid var(--border2);color:var(--dim);cursor:pointer;border-radius:3px;transition:all .15s;}
+.vtab.on{background:var(--panel);color:var(--accent);border-color:var(--accent);}
+.cvs{flex:1;width:100%;}
+</style>
+</head>
+<body>
+<div class="hdr">
+  <h1>PAD FOOTING DESIGNER</h1>
+  <span>// Overturning · Bearing · AS 3600 Flexure · DXF Export</span>
+</div>
+<div class="layout">
+
+<!-- ═══ LEFT PANEL ═══ -->
+<div class="panel">
+<div class="scroll" id="scroll">
+
+  <div class="sh">① Footing Geometry</div>
+  <div class="fg">
+    <div class="row c3">
+      <div class="f"><label>B Width (mm)</label><input type="number" id="B" value="1500" min="100" step="50"></div>
+      <div class="f"><label>L Length (mm)</label><input type="number" id="L" value="1500" min="100" step="50"></div>
+      <div class="f"><label>D Depth (mm)</label><input type="number" id="D" value="400" min="100" step="50"></div>
+    </div>
+    <div class="row c2" style="margin-top:8px">
+      <div class="f"><label>Cover (mm)</label><input type="number" id="cover" value="50" min="20" step="5"></div>
+      <div class="f"><label>γ concrete (kN/m³)</label><input type="number" id="gamma" value="24" min="20" step="0.5"></div>
+    </div>
+  </div>
+
+  <div class="sh">② Column / Pier</div>
+  <div class="fg">
+    <div class="row c2">
+      <div class="f"><label>Col b – in B dir (mm)</label><input type="number" id="col_b" value="300" min="50" step="25"></div>
+      <div class="f"><label>Col d – in L dir (mm)</label><input type="number" id="col_d" value="300" min="50" step="25"></div>
+    </div>
+  </div>
+
+  <div class="sh">③ Applied Loads</div>
+  <div class="fg">
+    <div class="f" style="margin-bottom:10px"><label>Vertical Load N (kN) — SLS unfactored</label><input type="number" id="N" value="200" step="5"></div>
+
+    <div style="font-size:10px;color:var(--accent);font-family:var(--mono);margin-bottom:5px;letter-spacing:.07em;">MOMENT — B DIRECTION (overturning about L axis)</div>
+    <div class="tog" id="mtogB">
+      <button class="on" onclick="setModeB('hv',this)">H + LEVER ARM</button>
+      <button onclick="setModeB('direct',this)">DIRECT M</button>
+      <button onclick="setModeB('none',this)">NONE</button>
+    </div>
+    <div id="hv-inB">
+      <div class="row c2">
+        <div class="f"><label>Hb horizontal (kN)</label><input type="number" id="HB" value="30" step="1"></div>
+        <div class="f"><label>Lever arm hb (m)</label><input type="number" id="armB" value="3.0" step="0.1"></div>
+      </div>
+      <div class="f" style="margin-top:6px"><label>Eccentricity eB (mm) — offset in B dir</label><input type="number" id="eccB" value="0" step="10"></div>
+    </div>
+    <div id="dm-inB" style="display:none">
+      <div class="f"><label>Moment MB (kNm) — about L axis, at footing base</label><input type="number" id="MdB" value="90" step="5"></div>
+      <div class="f" style="margin-top:6px"><label>Eccentricity eB (mm) — additional offset in B dir</label><input type="number" id="eccBd" value="0" step="10"></div>
+    </div>
+
+    <div style="font-size:10px;color:var(--accent2);font-family:var(--mono);margin-top:10px;margin-bottom:5px;letter-spacing:.07em;">MOMENT — L DIRECTION (overturning about B axis)</div>
+    <div class="tog" id="mtogL">
+      <button class="on" onclick="setModeL('hv',this)">H + LEVER ARM</button>
+      <button onclick="setModeL('direct',this)">DIRECT M</button>
+      <button onclick="setModeL('none',this)">NONE</button>
+    </div>
+    <div id="hv-inL">
+      <div class="row c2">
+        <div class="f"><label>Hl horizontal (kN)</label><input type="number" id="HL" value="0" step="1"></div>
+        <div class="f"><label>Lever arm hl (m)</label><input type="number" id="armL" value="3.0" step="0.1"></div>
+      </div>
+      <div class="f" style="margin-top:6px"><label>Eccentricity eL (mm) — offset in L dir</label><input type="number" id="eccL" value="0" step="10"></div>
+    </div>
+    <div id="dm-inL" style="display:none">
+      <div class="f"><label>Moment ML (kNm) — about B axis, at footing base</label><input type="number" id="MdL" value="0" step="5"></div>
+      <div class="f" style="margin-top:6px"><label>Eccentricity eL (mm) — additional offset in L dir</label><input type="number" id="eccLd" value="0" step="10"></div>
+    </div>
+  </div>
+
+  <div class="sh">④ Soil / Bearing</div>
+  <div class="fg">
+    <div class="row c2">
+      <div class="f"><label>q_allow (kPa)</label><input type="number" id="qa" value="150" min="10" step="10"></div>
+      <div class="f"><label>Max e/kern ratio</label><input type="number" id="ekmax" value="0.9" min="0.1" max="1.0" step="0.05"></div>
+    </div>
+  </div>
+
+  <div class="sh">⑤ Materials</div>
+  <div class="fg">
+    <div class="row c2">
+      <div class="f"><label>f'c (MPa)</label>
+        <select id="fc"><option value="25">25</option><option value="32" selected>32</option><option value="40">40</option><option value="50">50</option></select>
+      </div>
+      <div class="f"><label>f_sy (MPa)</label>
+        <select id="fsy"><option value="500" selected>500</option></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="sh">⑥ Reo — B Direction (parallel to width)</div>
+  <div class="fg">
+    <div style="font-size:10px;color:var(--dim);font-family:var(--mono);margin-bottom:5px;">BAR SIZE</div>
+    <div class="bars" id="bgB"></div>
+    <div class="row c2">
+      <div class="f"><label>Spacing (mm)</label><input type="number" id="spB" value="200" min="75" step="25"></div>
+      <div class="f"><label>Layer</label><select id="layB"><option value="bottom" selected>Bottom</option><option value="top">Top</option></select></div>
+    </div>
+    <div style="font-size:10px;color:var(--dim);font-family:var(--mono);margin-top:8px;margin-bottom:4px;">END TREATMENT</div>
+    <div class="ets">
+      <div class="f"><label>Left end</label><select id="endBL"><option value="none">Straight</option><option value="cog90">90° Cog</option><option value="hook180">180° Hook</option></select></div>
+      <div class="f"><label>Right end</label><select id="endBR"><option value="none">Straight</option><option value="cog90">90° Cog</option><option value="hook180">180° Hook</option></select></div>
+    </div>
+  </div>
+
+  <div class="sh">⑦ Reo — L Direction (parallel to length)</div>
+  <div class="fg">
+    <div style="font-size:10px;color:var(--dim);font-family:var(--mono);margin-bottom:5px;">BAR SIZE</div>
+    <div class="bars" id="bgL"></div>
+    <div class="row c2">
+      <div class="f"><label>Spacing (mm)</label><input type="number" id="spL" value="200" min="75" step="25"></div>
+      <div class="f"><label>Layer</label><select id="layL"><option value="bottom" selected>Bottom</option><option value="top">Top</option></select></div>
+    </div>
+    <div style="font-size:10px;color:var(--dim);font-family:var(--mono);margin-top:8px;margin-bottom:4px;">END TREATMENT</div>
+    <div class="ets">
+      <div class="f"><label>Left end</label><select id="endLL"><option value="none">Straight</option><option value="cog90">90° Cog</option><option value="hook180">180° Hook</option></select></div>
+      <div class="f"><label>Right end</label><select id="endLR"><option value="none">Straight</option><option value="cog90">90° Cog</option><option value="hook180">180° Hook</option></select></div>
+    </div>
+  </div>
+
+  <div class="sh">Results</div>
+  <div class="res" id="res"><span style="color:var(--dim);font-size:11px;">Calculating…</span></div>
+
+</div><!-- /scroll -->
+<div class="foot">
+  <button class="btn secondary" id="viewBtnB" onclick="setView('B',this)">SECTION B</button>
+  <button class="btn secondary" id="viewBtnL" onclick="setView('L',this)">SECTION L</button>
+  <button class="btn primary" onclick="exportDXF()">⬇ DXF</button>
+</div>
+</div><!-- /panel -->
+
+<!-- ═══ CANVAS ═══ -->
+<div class="carea">
+  <svg class="cvs" id="cvs"></svg>
+</div>
+
+</div><!-- /layout -->
+<script>
+// ================================================================
+//  SDXF LIBRARY (from sdxf__3_.js)
+// ================================================================
+/**
+ * SDXF JavaScript Translation - Complete & Array Optimized
+ * Translated from the Python library sdxf.py
+ * Uses String.fromCharCode(10) and Array.join() for maximum performance and inline worker safety.
+ * 
+ * Updated: Added bulge support to PolyLine and LwPolyLine classes.
+ *          Pass { bulge: -1 } to apply arc bulge to all vertices (e.g. for donut/filled circles).
+ *          Pass an array of bulge values to apply per-vertex bulge.
+ */
+
+const NL = String.fromCharCode(10);
+
+// --- Helper Functions ---
+function _point(x, index = 0) {
+    return x.map((val, i) => `${(i + 1) * 10 + index}${NL}${val}`).join(NL);
+}
+
+function _points(p) {
+    return p.map((pt, i) => _point(pt, i));
+}
+
+function calculate_end_point(start_point, angle_degrees, length) {
+    const [x_start, y_start] = start_point;
+    const angle_radians = angle_degrees * (Math.PI / 180);
+    return [
+        x_start + length * Math.cos(angle_radians),
+        y_start + length * Math.sin(angle_radians)
+    ];
+}
+
+// --- Base Classes ---
+class Entity {
+    constructor({ color = 256, extrusion = null, layer = '0', lineType = null, lineTypeScale = null, lineWeight = null, thickness = null, parent = null } = {}) {
+        this.color = color;
+        this.extrusion = extrusion;
+        this.layer = layer;
+        this.lineType = lineType;
+        this.lineTypeScale = lineTypeScale;
+        this.lineWeight = lineWeight;
+        this.thickness = thickness;
+        this.parent = parent;
+    }
+
+    _common() {
+        const parent = this.parent || this;
+        const lines = ['5', '1', '8', parent.layer];
+        
+        if (parent.extrusion !== null) lines.push(_point(parent.extrusion, 200));
+        if (parent.lineType !== null) lines.push('6', parent.lineType);
+        if (parent.lineWeight !== null) lines.push('370', parent.lineWeight);
+        if (parent.lineTypeScale !== null) lines.push('48', parent.lineTypeScale);
+        if (parent.thickness !== null) lines.push('39', parent.thickness);
+        if (parent.color !== null) lines.push('62', parent.color);
+        
+        return lines.join(NL);
+    }
+}
+
+class Collection {
+    constructor(entities = []) {
+        this.entities = [...entities];
+    }
+    
+    append(entity) {
+        this.entities.push(entity);
+    }
+    
+    toString() {
+        return this.entities.map(e => e.toString()).join(NL);
+    }
+}
+
+// --- Table Definitions ---
+class Layer {
+    constructor({ name = 'pydxf', color = 7, lineType = 'continuous', flag = 64 } = {}) {
+        this.name = name.toUpperCase();
+        this.color = color;
+        this.lineType = lineType;
+        this.flag = flag;
+    }
+
+    toString() {
+        return ['0', 'LAYER', '2', this.name, '70', this.flag, '62', this.color, '6', this.lineType].join(NL);
+    }
+}
+
+class LineType {
+    constructor({ name = 'continuous', description = 'Solid line', elements = [], flag = 64 } = {}) {
+        this.name = name.toUpperCase();
+        this.description = description;
+        this.elements = [...elements];
+        this.flag = flag;
+    }
+
+    toString() {
+        return ['0', 'LTYPE', '2', this.name, '70', this.flag, '3', this.description, '72', '65', '73', this.elements.length, '40', '0.0'].join(NL);
+    }
+}
+
+class TextLineType {
+    constructor({ name = 'continuous', description = 'Solid line', elements = [], flag = 64, height = 2.5, string = 'S' } = {}) {
+        this.name = name.toUpperCase();
+        this.description = description;
+        this.elements = [...elements];
+        this.flag = flag;
+        this.height = height;
+        this.string = string.toUpperCase();
+    }
+
+    toString() {
+        return [
+            '0', 'LTYPE', '2', this.name, '70', this.flag, '3', this.description,
+            '72', '65', '73', '3', '40', this.height * 6,
+            '49', this.height * 4, '74', '0',
+            '49', this.height, '74', '2', '46', -0.5 * this.height, 
+            '50', '0', '44', '0', '45', -0.5 * this.height, '9', this.string,
+            '49', -0.5 * this.height, '74', '0'
+        ].join(NL);
+    }
+}
+
+class Style {
+    constructor({ name = 'standard', flag = 0, height = 0, widthFactor = 40, obliqueAngle = 50, mirror = 0, lastHeight = 1, font = 'arial.ttf', bigFont = '' } = {}) {
+        this.name = name.toUpperCase();
+        this.flag = flag;
+        this.height = height;
+        this.widthFactor = widthFactor;
+        this.obliqueAngle = obliqueAngle;
+        this.mirror = mirror;
+        this.lastHeight = lastHeight;
+        this.font = font.toUpperCase();
+        this.bigFont = bigFont.toUpperCase();
+    }
+
+    toString() {
+        return ['0', 'STYLE', '2', this.name, '70', this.flag, '40', this.flag, '41', this.widthFactor, '50', this.obliqueAngle, '71', this.mirror, '42', this.lastHeight, '3', this.font, '4', this.bigFont].join(NL);
+    }
+}
+
+class View {
+    constructor(name, { flag = 0, width = 1, height = 1, center = [0.5, 0.5], direction = [0, 0, 1], target = [0, 0, 0], lens = 50, frontClipping = 0, backClipping = 0, twist = 0, mode = 0 } = {}) {
+        this.name = name;
+        this.flag = flag;
+        this.width = width;
+        this.height = height;
+        this.center = center;
+        this.direction = direction;
+        this.target = target;
+        this.lens = lens;
+        this.frontClipping = frontClipping;
+        this.backClipping = backClipping;
+        this.twist = twist;
+        this.mode = mode;
+    }
+
+    toString() {
+        return ['0', 'VIEW', '2', this.name, '70', this.flag, '40', this.height, _point(this.center), '41', this.width, _point(this.direction, 1), _point(this.target, 2), '42', this.lens, '43', this.frontClipping, '44', this.backClipping, '50', this.twist, '71', this.mode].join(NL);
+    }
+}
+
+function ViewByWindow(name, { leftBottom = [0, 0], rightTop = [1, 1], ...options } = {}) {
+    const width = Math.abs(rightTop[0] - leftBottom[0]);
+    const height = Math.abs(rightTop[1] - leftBottom[1]);
+    const center = [(rightTop[0] + leftBottom[0]) * 0.5, (rightTop[1] + leftBottom[1]) * 0.5];
+    return new View(name, { width, height, center, ...options });
+}
+
+// --- Blocks & Inserts ---
+class Block extends Collection {
+    constructor(name, { layer = '0', flag = 0, base = [0, 0, 0], entities = [] } = {}) {
+        super(entities);
+        this.name = name;
+        this.layer = layer;
+        this.flag = flag;
+        this.base = base;
+    }
+
+    toString() {
+        const upperName = this.name.toUpperCase();
+        return ['0', 'BLOCK', '8', this.layer, '2', upperName, '70', this.flag, _point(this.base), '3', upperName, super.toString(), '0', 'ENDBLK'].join(NL);
+    }
+}
+
+class Insert extends Entity {
+    constructor(name, { point = [0, 0, 0], xscale = null, yscale = null, zscale = null, cols = null, colspacing = null, rows = null, rowspacing = null, rotation = null, ...common } = {}) {
+        super(common);
+        this.name = name;
+        this.point = point;
+        this.xscale = xscale;
+        this.yscale = yscale;
+        this.zscale = zscale;
+        this.cols = cols;
+        this.colspacing = colspacing;
+        this.rows = rows;
+        this.rowspacing = rowspacing;
+        this.rotation = rotation;
+    }
+
+    toString() {
+        const lines = ['0', 'INSERT', '2', this.name, this._common(), _point(this.point)];
+        
+        if (this.xscale !== null) lines.push('41', this.xscale);
+        if (this.yscale !== null) lines.push('42', this.yscale);
+        if (this.zscale !== null) lines.push('43', this.zscale);
+        if (this.rotation !== null) lines.push('50', this.rotation);
+        if (this.cols !== null) lines.push('70', this.cols);
+        if (this.colspacing !== null) lines.push('44', this.colspacing);
+        if (this.rows !== null) lines.push('71', this.rows);
+        if (this.rowspacing !== null) lines.push('45', this.rowspacing);
+        
+        return lines.join(NL);
+    }
+}
+
+// --- Geometry Entities ---
+class Line extends Entity {
+    constructor(points, commonOptions = {}) {
+        super(commonOptions);
+        this.points = points;
+    }
+
+    toString() {
+        return ['0', 'LINE', this._common(), _points(this.points).join(NL)].join(NL);
+    }
+}
+
+/**
+ * PolyLine entity with optional per-vertex bulge.
+ * 
+ * @param {Array} points - Array of [x, y, z] coordinate arrays.
+ * @param {Object} options
+ * @param {number|null} options.bulge - Bulge value applied to ALL vertices (e.g. -1 for donut arcs).
+ *                                       Use 1 for CCW semicircle, -1 for CW semicircle.
+ *                                       A two-point closed polyline with bulge=-1 on each vertex
+ *                                       produces a filled circle (donut) when combined with width.
+ * @param {Array|null}  options.bulges - Array of per-vertex bulge values (overrides bulge if set).
+ *                                       Length must match points array.
+ * @param {number|null} options.width  - Constant width for all segments.
+ * @param {number}      options.closed - 1 to close the polyline, 0 for open.
+ * 
+ * @example
+ * // Solid filled circle (donut) at (100, 200) with diameter 20:
+ * new PolyLine(
+ *     [[95, 200, 0], [105, 200, 0]],
+ *     { closed: 1, width: 10, bulge: -1, layer: 'REO', color: 1 }
+ * )
+ */
+class PolyLine extends Entity {
+    constructor(points, { flag = 0, width = null, elevation = null, closed = 0, bulge = null, bulges = null, ...commonOptions } = {}) {
+        super(commonOptions);
+        this.points = points;
+        this.flag = flag;
+        this.width = width;
+        this.elevation = elevation;
+        this.closed = closed;
+        this.bulge = bulge;
+        this.bulges = bulges;
+    }
+
+    toString() {
+        const lines = ['0', 'POLYLINE', this._common()];
+        
+        if (this.elevation !== null) lines.push('66', '1', '10', '0', '20', '0', '30', this.elevation);
+        else lines.push('66', '1', '10', '0', '20', '0', '30', '0');
+        
+        if (this.closed) lines.push('70', '1');
+        if (this.width !== null) lines.push('40', this.width, '41', this.width);
+        
+        for (let idx = 0; idx < this.points.length; idx++) {
+            const point = this.points[idx];
+            lines.push('0', 'VERTEX', '5', '2', _point(point), '8', '0');
+            
+            // Per-vertex bulge: bulges array takes priority, then uniform bulge
+            if (this.bulges !== null && idx < this.bulges.length) {
+                lines.push('42', this.bulges[idx]);
+            } else if (this.bulge !== null) {
+                lines.push('42', this.bulge);
+            }
+        }
+        lines.push('0', 'SEQEND');
+        
+        return lines.join(NL);
+    }
+}
+
+/**
+ * LwPolyLine entity with optional per-vertex bulge.
+ * 
+ * @param {Array} points - Array of [x, y] coordinate arrays.
+ * @param {Object} options
+ * @param {number|null} options.bulge  - Bulge value applied to ALL vertices.
+ * @param {Array|null}  options.bulges - Array of per-vertex bulge values (overrides bulge if set).
+ */
+class LwPolyLine extends Entity {
+    constructor(points, { flag = 0, width = null, elevation = null, bulge = null, bulges = null, ...commonOptions } = {}) {
+        super(commonOptions);
+        this.points = points;
+        this.flag = flag;
+        this.width = width;
+        this.elevation = elevation;
+        this.bulge = bulge;
+        this.bulges = bulges;
+    }
+
+    toString() {
+        const lines = ['0', 'LWPOLYLINE', this._common()];
+        if (this.width !== null) lines.push('43', this.width);
+        if (this.elevation !== null) lines.push('38', this.elevation);
+        for (let idx = 0; idx < this.points.length; idx++) {
+            const point = this.points[idx];
+            lines.push(_point(point));
+            
+            if (this.bulges !== null && idx < this.bulges.length) {
+                lines.push('42', this.bulges[idx]);
+            } else if (this.bulge !== null) {
+                lines.push('42', this.bulge);
+            }
+        }
+        lines.push('0');
+        return lines.join(NL);
+    }
+}
+
+class Circle extends Entity {
+    constructor(center = [0, 0, 0], radius = 1, commonOptions = {}) {
+        super(commonOptions);
+        this.center = center;
+        this.radius = radius;
+    }
+
+    toString() {
+        return ['0', 'CIRCLE', this._common(), _point(this.center), '40', this.radius].join(NL);
+    }
+}
+
+class Arc extends Entity {
+    constructor(center = [0, 0, 0], radius = 1, startAngle = 0.0, endAngle = 90.0, commonOptions = {}) {
+        super(commonOptions);
+        this.center = center;
+        this.radius = radius;
+        this.startAngle = startAngle;
+        this.endAngle = endAngle;
+    }
+
+    toString() {
+        return ['0', 'ARC', this._common(), _point(this.center), '40', this.radius, '50', this.startAngle, '51', this.endAngle].join(NL);
+    }
+}
+
+class Point extends Entity {
+    constructor(point = [0, 0, 0], commonOptions = {}) {
+        super(commonOptions);
+        this.point = point;
+    }
+
+    toString() {
+        return ['0', 'POINT', this._common(), _point(this.point)].join(NL);
+    }
+}
+
+class Solid extends Entity {
+    constructor(points = [], commonOptions = {}) {
+        super(commonOptions);
+        this.points = points;
+    }
+
+    toString() {
+        const p = this.points;
+        const reorderedPoints = [p[0], p[1], p[3], p[2]];
+        return ['0', 'SOLID', this._common(), _points(reorderedPoints).join(NL)].join(NL);
+    }
+}
+
+class Face extends Entity {
+    constructor(points, commonOptions = {}) {
+        super(commonOptions);
+        this.points = points;
+    }
+
+    toString() {
+        return ['0', '3DFACE', this._common(), _points(this.points).join(NL)].join(NL);
+    }
+}
+
+class Dimension extends Entity {
+    constructor(startPoint, endPoint, dimLinePoint, { text = '', textPoint = null, type = 1, angle = null, ...commonOptions } = {}) {
+        super(commonOptions);
+        this.startPoint = startPoint;     
+        this.endPoint = endPoint;         
+        this.dimLinePoint = dimLinePoint; 
+        this.text = text;                 
+        this.textPoint = textPoint || dimLinePoint; 
+        this.type = type;                 
+        this.angle = angle;               
+    }
+
+    toString() {
+        const lines = [
+            '0', 'DIMENSION', 
+            this._common(), 
+            '2', '*D1', 
+            _point(this.dimLinePoint, 10), 
+            _point(this.textPoint, 11), 
+            '70', this.type, 
+            '1', this.text, 
+            _point(this.startPoint, 13), 
+            _point(this.endPoint, 14)
+        ];
+        
+        if (this.type === 0 && this.angle !== null) lines.push('50', this.angle);            
+        return lines.join(NL);
+    }
+}
+
+// --- Text Entities ---
+class Text extends Entity {
+    constructor(text = '', point = [0, 0, 0], { alignment = null, flag = null, height = 1, justifyhor = null, justifyver = null, rotation = null, obliqueAngle = null, style = null, xscale = null, ...common } = {}) {
+        super(common);
+        this.text = text;
+        this.point = point;
+        this.alignment = alignment;
+        this.flag = flag;
+        this.height = height;
+        this.justifyhor = justifyhor;
+        this.justifyver = justifyver;
+        this.rotation = rotation;
+        this.obliqueAngle = obliqueAngle;
+        this.style = style;
+        this.xscale = xscale;
+    }
+
+    toString() {
+        const lines = [];
+        
+        if (this.justifyhor !== null) {
+            const rot = this.rotation || 0;
+            const justifiedpoint = calculate_end_point(this.point, rot + 90, this.text.length * 0.75 * this.height);
+            lines.push('0', 'TEXT', this._common(), _point(justifiedpoint), '40', this.height, '1', this.text);
+        } else {
+            lines.push('0', 'TEXT', this._common(), _point(this.point), '40', this.height, '1', this.text);
+        }
+        
+        if (this.rotation !== null) lines.push('50', this.rotation);
+        if (this.xscale !== null) lines.push('41', this.xscale);
+        if (this.obliqueAngle !== null) lines.push('51', this.obliqueAngle);
+        if (this.style !== null) lines.push('7', this.style);
+        if (this.flag !== null) lines.push('71', this.flag);
+        
+        if (this.justifyhor !== null) {
+            lines.push('72', `\t${this.justifyhor}`, '11', this.point[0], '21', this.point[1], '31', '0');
+        }
+        if (this.alignment !== null) lines.push(_point(this.alignment, 1));
+        if (this.justifyver !== null) lines.push('73', this.justifyver);
+        
+        return lines.join(NL);
+    }
+}
+
+class Mtext extends Text {
+    constructor(text = '', point = [0, 0, 0], { width = 250, spacingFactor = 1.5, down = 0, spacingWidth = null, ...options } = {}) {
+        super(text, point, options);
+        this.width = width;
+        this.down = down;
+        this.spacingFactor = down ? spacingFactor * -1 : spacingFactor;
+        this.spacingWidth = spacingWidth;
+    }
+
+    toString() {
+        const texts = this.text.replace(/\r\n/g, NL).split(NL);
+        if (!this.down) texts.reverse();
+        
+        const lines = [];
+        let x = 0;
+        let y = 0;
+        const spcWidth = this.spacingWidth !== null ? this.spacingWidth : this.height * this.spacingFactor;
+        
+        for (let textLine of texts) {
+            let remainingText = textLine;
+            while (remainingText) {
+                const chunk = remainingText.substring(0, this.width);
+                const pt = [this.point[0] + x * spcWidth, this.point[1] + y * spcWidth, this.point[2] || 0];
+                
+                const t = new Text(chunk, pt, {
+                    alignment: this.alignment, flag: this.flag, height: this.height, 
+                    justifyhor: this.justifyhor, justifyver: this.justifyver,
+                    rotation: this.rotation, obliqueAngle: this.obliqueAngle,
+                    style: this.style, xscale: this.xscale, parent: this
+                });
+                
+                lines.push(t.toString());
+                remainingText = remainingText.substring(this.width);
+                
+                if (this.rotation) x++; else y++;
+            }
+        }
+        return lines.join(NL);
+    }
+}
+
+// --- Composed Geometries ---
+class Rectangle extends Entity {
+    constructor({ point = [0, 0, 0], width = 1, height = 1, solid = null, line = 1, ...commonOptions } = {}) {
+        super(commonOptions);
+        this.point = point;
+        this.width = width;
+        this.height = height;
+        this.solid = solid;
+        this.line = line;
+    }
+
+    toString() {
+        const lines = [];
+        const p0 = this.point;
+        const p1 = [p0[0] + this.width, p0[1], p0[2] || 0];
+        const p2 = [p0[0] + this.width, p0[1] + this.height, p0[2] || 0];
+        const p3 = [p0[0], p0[1] + this.height, p0[2] || 0];
+        const points = [p0, p1, p2, p3, p0];
+
+        if (this.solid) {
+            const solidEnt = new Solid(points.slice(0, 4), { parent: this.solid });
+            lines.push(solidEnt.toString());
+        }
+        
+        if (this.line) {
+            for (let i = 0; i < 4; i++) {
+                const lineEnt = new Line([points[i], points[i + 1]], { parent: this });
+                lines.push(lineEnt.toString());
+            }
+        }
+        
+        return lines.join(NL);
+    }
+}
+
+class LineList extends Entity {
+    constructor(points = [], { closed = 0, ...commonOptions } = {}) {
+        super(commonOptions);
+        this.points = [...points];
+        this.closed = closed;
+    }
+
+    toString() {
+        const lines = [];
+        const points = this.closed ? [...this.points, this.points[0]] : this.points;
+        
+        for (let i = 0; i < points.length - 1; i++) {
+            const lineEnt = new Line([points[i], points[i + 1]], { parent: this });
+            lines.push(lineEnt.toString());
+        }
+        
+        return lines.join(NL);
+    }
+}
+
+// --- Main Drawing Wrapper ---
+class Drawing extends Collection {
+    constructor({ 
+        insbase = [0.0, 0.0, 0.0], 
+        extmin = [0.0, 0.0], 
+        extmax = [0.0, 0.0], 
+        layers = [new Layer()], 
+        linetypes = [new LineType()], 
+        styles = [new Style()], 
+        views = [], 
+        blocks = [], 
+        entities = [] 
+    } = {}) {
+        super(entities);
+        this.insbase = insbase;
+        this.extmin = extmin;
+        this.extmax = extmax;
+        this.layers = [...layers];
+        this.linetypes = [...linetypes];
+        this.styles = [...styles];
+        this.views = [...views];
+        this.blocks = [...blocks];
+        
+        this._acadver = ['9', '$ACADVER', '1', 'AC1006'].join(NL);
+        this._HEADER_POINTS = ['insbase', 'extmin', 'extmax'];
+    }
+
+    _name(x) {
+        return ['9', `$${x.toUpperCase()}`].join(NL);
+    }
+
+    _drawingPoint(name, x) {
+        return [this._name(name), _point(x)].join(NL);
+    }
+
+    _section(name, items) {
+        const xstr = items && items.length > 0 ? NL + items.join(NL) : '';
+        return ['0', 'SECTION', '2', name.toUpperCase() + xstr, '0', 'ENDSEC'].join(NL);
+    }
+
+    _table(name, items) {
+        const xstr = items && items.length > 0 ? NL + items.join(NL) : '';
+        return ['0', 'TABLE', '2', name.toUpperCase(), '70', items.length.toString() + xstr, '0', 'ENDTAB'].join(NL);
+    }
+
+    toString() {
+        const headerItems = [this._acadver];
+        for (const attr of this._HEADER_POINTS) {
+            headerItems.push(this._drawingPoint(attr, this[attr]));
+        }
+        const header = this._section('header', headerItems);
+
+        const tablesItems = [
+            this._table('ltype', this.linetypes.map(x => x.toString())),
+            this._table('layer', this.layers.map(x => x.toString())),
+            this._table('style', this.styles.map(x => x.toString())),
+            this._table('view', this.views.map(x => x.toString()))
+        ];
+        const tables = this._section('tables', tablesItems);
+
+        const blocks = this._section('blocks', this.blocks.map(x => x.toString()));
+
+        const entities = this._section('entities', this.entities.map(x => x.toString()));
+
+        return [header, tables, blocks, entities, '0', 'EOF', ''].join(NL);
+    }
+}
+
+// ================================================================
+//  HOOK / COG DIMENSIONS — AS 3600 Cl 13.1.2.7 (from concrete section app)
+// ================================================================
+const HOOK_COG = {
+  10:{hook180:105,cog90:155,pin:5}, 12:{hook180:115,cog90:170,pin:5},
+  16:{hook180:130,cog90:205,pin:5}, 20:{hook180:150,cog90:245,pin:5},
+  24:{hook180:180,cog90:295,pin:5}, 28:{hook180:210,cog90:345,pin:5},
+  32:{hook180:240,cog90:395,pin:5}, 36:{hook180:270,cog90:440,pin:5},
+  40:{hook180:300,cog90:490,pin:5}
+};
+const BAR_SIZES = [12,16,20,24,28,32,36,40];
+
+function bendR(db){ const h=HOOK_COG[db]||HOOK_COG[16]; return h.pin*db/2; }
+
+function cogEncroachment(db){ return bendR(db); }
+function hookEncroachment(db){ const r=bendR(db),tail=Math.max(4*db,70); return Math.max(r,tail); }
+function getEncroachment(t,db){ if(t==='cog90')return cogEncroachment(db); if(t==='hook180')return hookEncroachment(db); return 0; }
+
+// Arc points helper
+function arcPts(cx,cy,r,startDeg,endDeg,n=8){
+  const pts=[],s=startDeg*Math.PI/180,e=endDeg*Math.PI/180;
+  for(let i=0;i<=n;i++){const a=s+(e-s)*(i/n);pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);}
+  return pts;
+}
+
+// makeCogPts / makeHookPts — exact logic from concrete section app
+function makeCogPts(x,y,db,side,face){
+  const r=bendR(db);
+  const hc=HOOK_COG[db]||HOOK_COG[16];
+  const dir=(face==='top')?-1:1;
+  const cogTail=Math.max(0,hc.cog90-r);
+  if(side==='left'){
+    const cx_=x+r, cy_=y+dir*r;
+    const sA=dir>0?270:90;
+    const arc=arcPts(cx_,cy_,r,sA,180,8);
+    const tail=[[x,y+dir*r],[x,y+dir*(r+cogTail)]];
+    return {arc,tail};
+  } else {
+    const cx_=x-r, cy_=y+dir*r;
+    const sA=dir>0?270:90;
+    const eA=dir>0?360:0;
+    const arc=arcPts(cx_,cy_,r,sA,eA,8);
+    const tail=[[x,y+dir*r],[x,y+dir*(r+cogTail)]];
+    return {arc,tail};
+  }
+}
+
+function makeHookPts(x,y,db,side,face){
+  const r=bendR(db);
+  const dir=(face==='top')?-1:1;
+  const tail=Math.max(4*db,70);
+  const pts=[];
+  if(side==='left'){
+    const sA=dir>0?270:90, eA=dir>0?90:270;
+    const ap=arcPts(x,y+dir*r,r,sA,eA,16);
+    pts.push(...ap);const lp=ap[ap.length-1];pts.push([lp[0]+tail,lp[1]]);
+  } else {
+    const sA=dir>0?270:90, eA=dir>0?450:-90;
+    const ap=arcPts(x,y+dir*r,r,sA,eA,16);
+    pts.push(...ap);const lp=ap[ap.length-1];pts.push([lp[0]-tail,lp[1]]);
+  }
+  return pts;
+}
+
+// ================================================================
+//  APP STATE
+// ================================================================
+const $=id=>document.getElementById(id);
+let state = { modeB:'hv', modeL:'hv', view:'B', barB:16, barL:16, calc:null };
+
+// ── Bar grids ──
+function buildBarGrid(id, dir){
+  const el=$(id); el.innerHTML='';
+  BAR_SIZES.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='bb'+(s===(dir==='B'?state.barB:state.barL)?' on':'');
+    b.textContent='N'+s;
+    b.onclick=()=>{ if(dir==='B')state.barB=s; else state.barL=s;
+      el.querySelectorAll('.bb').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on'); update(); };
+    el.appendChild(b);
+  });
+}
+
+function setModeB(m,btn){
+  state.modeB=m;
+  $('mtogB').querySelectorAll('button').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
+  $('hv-inB').style.display=m==='hv'?'':'none';
+  $('dm-inB').style.display=m==='direct'?'':'none';
+  update();
+}
+function setModeL(m,btn){
+  state.modeL=m;
+  $('mtogL').querySelectorAll('button').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
+  $('hv-inL').style.display=m==='hv'?'':'none';
+  $('dm-inL').style.display=m==='direct'?'':'none';
+  update();
+}
+
+function setView(v,btn){ state.view=v; draw(); }
+
+function inp(id){ return parseFloat($(id).value)||0; }
+
+// ================================================================
+//  ENGINEERING CALCULATIONS
+// ================================================================
+function calculate(){
+  const B=inp('B')/1000, L=inp('L')/1000, D=inp('D')/1000;
+  const cover=inp('cover')/1000;
+  const col_b=inp('col_b')/1000, col_d=inp('col_d')/1000;
+  const N=inp('N'), gamma=inp('gamma');
+  const qa=inp('qa'), ekmax=inp('ekmax');
+  const fc=inp('fc'), fsy=inp('fsy'), phi=0.85;
+
+  const W = B*L*D*gamma;
+  const N_tot = N+W;
+
+  // ── Biaxial moments — include eccentricity offset in all modes ──
+  let M_B=0;
+  if(state.modeB==='hv')
+    M_B = inp('HB')*inp('armB') + N*(inp('eccB')/1000);
+  else if(state.modeB==='direct')
+    M_B = inp('MdB') + N*(inp('eccBd')/1000);
+
+  let M_L=0;
+  if(state.modeL==='hv')
+    M_L = inp('HL')*inp('armL') + N*(inp('eccL')/1000);
+  else if(state.modeL==='direct')
+    M_L = inp('MdL') + N*(inp('eccLd')/1000);
+
+  // ── Eccentricities and kern limits ──
+  const eB = M_B / N_tot;   // eccentricity in B direction
+  const eL = M_L / N_tot;   // eccentricity in L direction
+  const kernB = B/6, kernL = L/6;
+
+  // Kern ratio: 1.0 = q_min just hits zero (onset of liftoff). Must stay ≤ ekmax.
+  // For biaxial, use the combined kern ratio (Meyerhof / Highter-Anders approach):
+  // e_ratio_B = |eB| / kernB,  e_ratio_L = |eL| / kernL
+  // Combined: e_ratio_B + e_ratio_L ≤ 1 is the strict no-tension criterion
+  const eRatioB = Math.abs(eB) / kernB;
+  const eRatioL = Math.abs(eL) / kernL;
+  const eRatioCombined = eRatioB + eRatioL;  // ≤ 1.0 = no liftoff
+  const liftoff = eRatioCombined > 1.0;
+  const kernOk = eRatioCombined <= ekmax;
+
+  // Classical OT ratio — still reported for reference
+  const M_rB = N_tot*B/2;
+  const M_rL = N_tot*L/2;
+  const OT_B = M_B>0 ? M_rB/M_B : Infinity;
+  const OT_L = M_L>0 ? M_rL/M_L : Infinity;
+
+  // ── Four corner pressures (biaxial trapezoid) ──
+  const q0 = N_tot/(B*L);
+  const q_corners = [
+    q0*(1 + 6*eB/B + 6*eL/L),
+    q0*(1 + 6*eB/B - 6*eL/L),
+    q0*(1 - 6*eB/B + 6*eL/L),
+    q0*(1 - 6*eB/B - 6*eL/L),
+  ];
+  const q_max = Math.max(...q_corners);
+  const q_min = Math.min(...q_corners);
+
+  // Strip averages for section view pressure diagrams
+  const qB_toe  = q0*(1 + 6*eB/B);
+  const qB_heel = q0*(1 - 6*eB/B);
+  const qL_toe  = q0*(1 + 6*eL/L);
+  const qL_heel = q0*(1 - 6*eL/L);
+
+  // ── Flexure — AS 3600 ──
+  const dbB=state.barB/1000, dbL=state.barL/1000;
+  const d_B = D - cover - dbB/2;
+  const d_L = D - cover - dbB - dbL/2;
+  const spB=inp('spB')/1000, spL=inp('spL')/1000;
+  const lc_B=(B-col_b)/2, lc_L=(L-col_d)/2;
+
+  function flexCheck(lc, q_near, q_far, fullDim, d, db, sp){
+    if(d<=0||lc<=0) return {ok:false,util:99,Ast_prov:0,Ast_req:0,phiMu:0,Mstar:0,q_near:0,q_far:0};
+    const q_face = q_near - (q_near-q_far)*(lc/fullDim);
+    const q_avg  = (q_near+q_face)/2;
+    const Mstar  = Math.max(q_avg,0)*lc*lc/2;
+
+    const b=1000, d_mm=d*1000, db_mm=db*1000, sp_mm=sp*1000;
+    const Ast_prov=(Math.PI*db_mm*db_mm/4)/sp_mm*b;
+    const a=Ast_prov*fsy/(0.85*fc*b);
+    const phiMu=phi*Ast_prov*fsy*(d_mm-a/2)/1e6;
+    const Ast_min=0.0025*b*d_mm;
+
+    const aa2=phi*fsy*fsy/(2*0.85*fc*b*1e6);
+    const bb2=-phi*fsy*d_mm/1e6;
+    const discV=bb2*bb2-4*aa2*Mstar;
+    let Ast_req=discV<0?Infinity:(-bb2-Math.sqrt(discV))/(2*aa2);
+    Ast_req=Math.max(Ast_req,Ast_min);
+    const util=Mstar>0?Mstar/phiMu:0;
+    return {ok:phiMu>=Mstar&&Ast_prov>=Ast_min,util,
+            Ast_prov:Math.round(Ast_prov),Ast_req:Math.round(Ast_req),
+            phiMu:+phiMu.toFixed(2),Mstar:+Mstar.toFixed(2),
+            q_near:+q_near.toFixed(1),q_far:+q_far.toFixed(1)};
+  }
+
+  const flex_B = flexCheck(lc_B, qB_toe, qB_heel, B, d_B, dbB, spB);
+  const flex_L = flexCheck(lc_L, qL_toe, qL_heel, L, d_L, dbL, spL);
+
+  return {B,L,D,col_b,col_d,cover,
+    N,W,N_tot,M_B,M_L,M_rB,M_rL,OT_B,OT_L,
+    ekmax,eB,eL,kernB,kernL,eRatioB,eRatioL,eRatioCombined,kernOk,liftoff,
+    qa,q_max,q_min,q_corners,
+    qB_toe,qB_heel,qL_toe,qL_heel,
+    flex_B,flex_L,d_B,d_L,lc_B,lc_L,dbB,dbL,spB,spL,
+    layB:$('layB').value, layL:$('layL').value,
+    endBL:$('endBL').value, endBR:$('endBR').value,
+    endLL:$('endLL').value, endLR:$('endLR').value};
+}
+
+// ================================================================
+//  RESULTS PANEL
+// ================================================================
+function renderResults(c){
+  function pill(p){ return `<span class="pill ${p?'ok':'fa'}">${p?'PASS':'FAIL'}</span>`; }
+  function uc(u){ return u>1?'fa':u>0.85?'wa':'ok'; }
+  function bar(u){
+    const pct=Math.min(u*100,100);
+    const col=u>1?'var(--fail)':u>0.85?'var(--warn)':'var(--ok)';
+    return `<div class="ub"><div class="uf" style="width:${pct}%;background:${col}"></div></div>`;
+  }
+  function f(v,d=2){ return isFinite(v)&&v!==null?v.toFixed(d):'—'; }
+  const allOk = c.kernOk && (c.q_max<=c.qa) && c.flex_B.ok && c.flex_L.ok;
+  const hasB = state.modeB!=='none', hasL = state.modeL!=='none';
+
+  $('res').innerHTML=`
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+    <span style="font-family:var(--mono);font-size:10px;color:var(--dim)">OVERALL</span>${pill(allOk)}
+  </div>
+  <div class="rb">
+    <div class="rl">LOADS</div>
+    <div class="rr"><span class="rn">Footing weight W</span><span class="rv">${f(c.W,1)} kN</span></div>
+    <div class="rr"><span class="rn">Total vertical N+W</span><span class="rv">${f(c.N_tot,1)} kN</span></div>
+    ${hasB?`<div class="rr"><span class="rn">Moment M_B (about L-axis)</span><span class="rv" style="color:var(--accent)">${f(c.M_B,1)} kNm</span></div>`:''}
+    ${hasL?`<div class="rr"><span class="rn">Moment M_L (about B-axis)</span><span class="rv" style="color:var(--accent2)">${f(c.M_L,1)} kNm</span></div>`:''}
+  </div>
+  <div class="sep"></div>
+  <div class="rb">
+    <div class="rl">STABILITY — KERN CHECK ${pill(c.kernOk)}</div>
+    <div style="font-size:10px;color:var(--dim);font-family:var(--mono);margin-bottom:5px;">e/kern = 1.0 → q_min = 0 (liftoff onset). Limit: ${c.ekmax}</div>
+    ${hasB?`<div class="rr"><span class="rn">eB / kern_B (B/6)</span>
+      <span class="rv ${c.eRatioB>c.ekmax?'fa':c.eRatioB>c.ekmax*0.9?'wa':'ok'}">${f(c.eB*1000,0)} / ${f(c.kernB*1000,0)} mm = ${f(c.eRatioB,3)}</span></div>`:''}
+    ${hasL?`<div class="rr"><span class="rn">eL / kern_L (L/6)</span>
+      <span class="rv ${c.eRatioL>c.ekmax?'fa':c.eRatioL>c.ekmax*0.9?'wa':'ok'}">${f(c.eL*1000,0)} / ${f(c.kernL*1000,0)} mm = ${f(c.eRatioL,3)}</span></div>`:''}
+    <div class="rr"><span class="rn">Combined eB/k + eL/k ≤ ${c.ekmax}</span>
+      <span class="rv ${c.eRatioCombined>c.ekmax?'fa':c.eRatioCombined>c.ekmax*0.9?'wa':'ok'}">${f(c.eRatioCombined,3)}</span></div>
+    ${bar(c.eRatioCombined/c.ekmax)}
+    ${c.liftoff?`<div class="tip">⚠ LIFTOFF — combined eccentricity exceeds kern</div>`:''}
+    <div class="sep" style="margin:6px 0"></div>
+    <div style="font-size:10px;color:var(--dim);font-family:var(--mono);margin-bottom:3px;">OT RATIOS (reference only)</div>
+    ${hasB?`<div class="rr"><span class="rn">OT_B = M_rB / M_B</span><span class="rv">${isFinite(c.OT_B)?f(c.OT_B,2):'∞'}</span></div>`:''}
+    ${hasL?`<div class="rr"><span class="rn">OT_L = M_rL / M_L</span><span class="rv">${isFinite(c.OT_L)?f(c.OT_L,2):'∞'}</span></div>`:''}
+  </div>
+  <div class="sep"></div>
+  <div class="rb">
+    <div class="rl">BEARING PRESSURE ${pill(c.q_max<=c.qa)}</div>
+    <div class="rr"><span class="rn">q_max (corner)</span><span class="rv ${uc(c.q_max/c.qa)}">${f(c.q_max,1)} kPa</span></div>
+    <div class="rr"><span class="rn">q_min (corner)</span><span class="rv ${c.q_min<0?'fa':'ok'}">${f(c.q_min,1)} kPa</span></div>
+    <div class="rr"><span class="rn">q_allow</span><span class="rv">${f(c.qa,0)} kPa</span></div>
+    ${bar(c.q_max/c.qa)}
+    <div style="font-size:10px;color:var(--dim);font-family:var(--mono);margin-top:4px;margin-bottom:3px;">CORNER PRESSURES kPa (toe-B→right, toe-L→top)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;font-family:var(--mono);font-size:11px;background:var(--panel2);padding:6px;border-radius:3px;border:1px solid var(--border2);">
+      <span style="color:${c.q_corners[1]<0?'var(--fail)':'var(--text)'}">${f(c.q_corners[1],0)}</span>
+      <span style="text-align:right;color:${c.q_corners[0]>c.qa?'var(--fail)':c.q_corners[0]>c.qa*0.9?'var(--warn)':'var(--accent)'}">${f(c.q_corners[0],0)} ← max</span>
+      <span style="color:${c.q_corners[3]<0?'var(--fail)':'var(--dim)'}">${f(c.q_corners[3],0)} ← min</span>
+      <span style="text-align:right;color:${c.q_corners[2]<0?'var(--fail)':'var(--text)'}">${f(c.q_corners[2],0)}</span>
+    </div>
+  </div>
+  <div class="sep"></div>
+  <div class="rb">
+    <div class="rl">FLEXURE — B DIR ${pill(c.flex_B.ok)}</div>
+    <div class="rr"><span class="rn">Strip q: toe → col face</span><span class="rv">${f(c.flex_B.q_near,1)} → ${f(c.flex_B.q_far,1)} kPa</span></div>
+    <div class="rr"><span class="rn">M* (cantilever)</span><span class="rv">${f(c.flex_B.Mstar,1)} kNm/m</span></div>
+    <div class="rr"><span class="rn">φMu provided</span><span class="rv">${f(c.flex_B.phiMu,1)} kNm/m</span></div>
+    <div class="rr"><span class="rn">Ast prov / req</span><span class="rv ${uc(c.flex_B.util)}">${c.flex_B.Ast_prov} / ${c.flex_B.Ast_req} mm²/m</span></div>
+    ${bar(c.flex_B.util)}
+  </div>
+  <div class="sep"></div>
+  <div class="rb">
+    <div class="rl">FLEXURE — L DIR ${pill(c.flex_L.ok)}</div>
+    <div class="rr"><span class="rn">Strip q: toe → col face</span><span class="rv">${f(c.flex_L.q_near,1)} → ${f(c.flex_L.q_far,1)} kPa</span></div>
+    <div class="rr"><span class="rn">M* (cantilever)</span><span class="rv">${f(c.flex_L.Mstar,1)} kNm/m</span></div>
+    <div class="rr"><span class="rn">φMu provided</span><span class="rv">${f(c.flex_L.phiMu,1)} kNm/m</span></div>
+    <div class="rr"><span class="rn">Ast prov / req</span><span class="rv ${uc(c.flex_L.util)}">${c.flex_L.Ast_prov} / ${c.flex_L.Ast_req} mm²/m</span></div>
+    ${bar(c.flex_L.util)}
+  </div>`;
+}
+
+// ================================================================
+//  D3 PREVIEW — section view
+// ================================================================
+function svgArcPath(cx,cy,r,startDeg,endDeg){
+  const pts=arcPts(cx,cy,r,startDeg,endDeg,12);
+  return pts.map((p,i)=>(i===0?`M${p[0]},${p[1]}`:`L${p[0]},${p[1]}`)).join(' ');
+}
+
+function draw(){
+  const c=state.calc; if(!c)return;
+  const svg=d3.select('#cvs'); svg.selectAll('*').remove();
+  const cw=svg.node().clientWidth||800, ch=svg.node().clientHeight||600;
+
+  const inB = state.view==='B';
+  const secW = inB ? c.B : c.L;      // horizontal span of this section view
+  const secH = c.D;
+  const col_face = inB ? c.col_b : c.col_d;
+  const lc = inB ? c.lc_B : c.lc_L;
+  const db_main = inB ? c.dbB : c.dbL;
+  const db_perp = inB ? c.dbL : c.dbB;
+  const sp = inB ? c.spB : c.spL;
+  const lay = inB ? c.layB : c.layL;
+  const endL = inB ? c.endBL : c.endLL;
+  const endR = inB ? c.endBR : c.endLR;
+  const face = lay; // 'bottom' or 'top'
+  const d_eff = inB ? c.d_B : c.d_L;
+
+  const presH=90, presGap=16, dimGap=30;
+  const pad=70;
+  const availW=cw-2*pad, availH=ch-2*pad-presH-presGap-dimGap;
+  const sc=Math.min(availW/secW, availH/secH);
+  const ox=(cw-secW*sc)/2, oy=pad;
+
+  // ─ helpers ─
+  const px=x=>ox+x*sc, py=y=>oy+y*sc;
+  const bW=secW*sc, bH=secH*sc;
+
+  // ─ concrete body ─
+  svg.append('rect').attr('x',px(0)).attr('y',py(0)).attr('width',bW).attr('height',bH)
+    .attr('fill','rgba(79,195,161,.07)').attr('stroke','#4fc3a1').attr('stroke-width',2);
+
+  // hatch
+  const pid='hatch'+Math.random().toString(36).slice(2,6);
+  const defs=svg.append('defs');
+  defs.append('pattern').attr('id',pid).attr('patternUnits','userSpaceOnUse').attr('width',12).attr('height',12)
+    .append('line').attr('x1',0).attr('y1',12).attr('x2',12).attr('y2',0)
+    .attr('stroke','rgba(79,195,161,.15)').attr('stroke-width',1);
+  svg.append('rect').attr('x',px(0)).attr('y',py(0)).attr('width',bW).attr('height',bH).attr('fill',`url(#${pid})`);
+
+  // column stub
+  const cxL=secW/2-col_face/2, cxR=secW/2+col_face/2;
+  const stubH=Math.min(secH*0.18,0.1);
+  svg.append('rect').attr('x',px(cxL)).attr('y',py(0)-stubH*sc).attr('width',(cxR-cxL)*sc).attr('height',stubH*sc+2)
+    .attr('fill','rgba(79,195,161,.14)').attr('stroke','#4fc3a1').attr('stroke-width',1.5);
+
+  // column face dashed lines
+  [cxL,cxR].forEach(x=>{
+    svg.append('line').attr('x1',px(x)).attr('y1',py(0)).attr('x2',px(x)).attr('y2',py(secH))
+      .attr('stroke','rgba(79,195,161,.35)').attr('stroke-width',1).attr('stroke-dasharray','5,3');
+  });
+
+  // ─ reinforcing: section view ─
+  // bars drawn as end-on circles + donut for main direction
+  // perp direction as wide line
+  const coverPx=c.cover*sc;
+  const db_mm=db_main*1000;
+  const rPx=db_main*sc/2;
+
+  // Compute bar positions using same logic as slabGeom
+  const hc=HOOK_COG[db_mm]||HOOK_COG[16];
+  const encrL=getEncroachment(endL,db_mm)/1000;
+  const encrR=getEncroachment(endR,db_mm)/1000;
+  const baseL=c.cover+db_main/2;
+  const baseR=secW-c.cover-db_main/2;
+  const trimL=(endL!=='none')?bendR(db_mm)/1000:0;
+  const trimR=(endR!=='none')?bendR(db_mm)/1000:0;
+
+  // y of this bar (face determines which side)
+  const yBar = face==='bottom' ? py(secH)-coverPx-rPx : py(0)+coverPx+rPx;
+  const yBarM = face==='bottom' ? secH-c.cover-db_main/2 : c.cover+db_main/2; // model coords
+
+  // Draw parallel bars (end-on circles) — spaced across secW
+  const x1bar=baseL+trimL, x2bar=baseR-trimR;
+  const nBars=Math.max(1,Math.floor((x2bar-x1bar)/sp)+1);
+  const actSp=nBars>1?(x2bar-x1bar)/(nBars-1):0;
+  for(let i=0;i<nBars;i++){
+    const xb=x1bar+i*actSp;
+    svg.append('circle').attr('cx',px(xb)).attr('cy',yBar).attr('r',rPx).attr('fill','none').attr('stroke','#e85d47').attr('stroke-width',1.5);
+    svg.append('circle').attr('cx',px(xb)).attr('cy',yBar).attr('r',rPx*0.4).attr('fill','#e85d47');
+  }
+
+  // Perp bars as wide line
+  const db_perp_px=db_perp*sc;
+  const yPerp = face==='bottom' ? py(secH)-coverPx-rPx*2-db_perp_px/2 : py(0)+coverPx+rPx*2+db_perp_px/2;
+  svg.append('line').attr('x1',px(c.cover+db_perp/2)).attr('y1',yPerp)
+    .attr('x2',px(secW-c.cover-db_perp/2)).attr('y2',yPerp)
+    .attr('stroke','#e85d47').attr('stroke-width',Math.max(db_perp_px,2)).attr('stroke-linecap','round').attr('opacity',.7);
+
+  // ─ end treatments preview ─
+  function drawEndPrev(x, side, endType){
+    const r=bendR(db_mm)/1000*sc;
+    const tail_cog=Math.max(0,(hc.cog90-bendR(db_mm))/1000)*sc;
+    const tail_hook=Math.max(4*db_main,0.07)*sc;
+    const dir=face==='bottom'?1:-1; // positive=upward in screen (downward in model)
+    if(endType==='cog90'){
+      // Arc + vertical tail
+      let d;
+      if(side==='left'){
+        const cx_=px(x)+r, cy_=yBar-dir*r;
+        const sA=dir>0?90:270; // screen-flipped
+        d=svgArcPath(cx_,cy_,r,sA,0);
+        svg.append('path').attr('d',d).attr('fill','none').attr('stroke','#e85d47').attr('stroke-width',Math.max(rPx*1.8,2)).attr('stroke-linecap','round');
+        svg.append('line').attr('x1',px(x)).attr('y1',yBar-dir*r).attr('x2',px(x)).attr('y2',yBar-dir*(r+tail_cog))
+          .attr('stroke','#e85d47').attr('stroke-width',Math.max(rPx*1.8,2)).attr('stroke-linecap','round');
+      } else {
+        const cx_=px(x)-r, cy_=yBar-dir*r;
+        const sA=dir>0?90:270; const eA=dir>0?0:360;
+        d=svgArcPath(cx_,cy_,r,sA,eA);
+        svg.append('path').attr('d',d).attr('fill','none').attr('stroke','#e85d47').attr('stroke-width',Math.max(rPx*1.8,2)).attr('stroke-linecap','round');
+        svg.append('line').attr('x1',px(x)).attr('y1',yBar-dir*r).attr('x2',px(x)).attr('y2',yBar-dir*(r+tail_cog))
+          .attr('stroke','#e85d47').attr('stroke-width',Math.max(rPx*1.8,2)).attr('stroke-linecap','round');
+      }
+    } else if(endType==='hook180'){
+      let d;
+      if(side==='left'){
+        const sA=dir>0?90:270, eA=dir>0?270:90;
+        d=svgArcPath(px(x),yBar-dir*r,r,sA,eA)+` L${px(x)+tail_hook},${yBar-dir*2*r}`;
+      } else {
+        const sA=dir>0?90:270, eA=dir>0?270+360:90+360;
+        d=svgArcPath(px(x),yBar-dir*r,r,sA,eA)+` L${px(x)-tail_hook},${yBar-dir*2*r}`;
+      }
+      svg.append('path').attr('d',d).attr('fill','none').attr('stroke','#e85d47').attr('stroke-width',Math.max(rPx*1.8,2)).attr('stroke-linecap','round');
+    }
+  }
+  // draw ends at outermost bar positions
+  const xFirst=px(x1bar), xLast=px(x2bar);
+  drawEndPrev(x1bar,'left',endL);
+  drawEndPrev(x2bar,'right',endR);
+
+  // ─ pressure diagram — strip average for this section view ─
+  const q_near = inB ? c.qB_toe  : c.qL_toe;
+  const q_far  = inB ? c.qB_heel : c.qL_heel;
+  const presY=py(secH)+presGap;
+  const qsc_max=Math.max(q_near,q_far,0.1);
+  const maxPresHpx=presH-20;
+  const qsc=maxPresHpx/qsc_max;
+
+  const presCol = c.liftoff ? 'var(--fail)' : 'var(--accent)';
+  const presFill = c.liftoff ? 'rgba(232,93,71,.18)' : 'rgba(232,197,71,.18)';
+  const pts_near = presY + Math.max(q_near,0)*qsc;
+  const pts_far  = presY + Math.max(q_far, 0)*qsc;
+  const ppts=[
+    [px(0),presY],[px(0),pts_near],[px(secW),pts_far],[px(secW),presY]
+  ].map(p=>p.join(',')).join(' ');
+  svg.append('polygon').attr('points',ppts).attr('fill',presFill).attr('stroke',presCol).attr('stroke-width',1.5);
+  if(q_near<0||q_far<0){
+    svg.append('text').attr('x',(px(0)+px(secW))/2).attr('y',presY+maxPresHpx/2)
+      .attr('fill','var(--fail)').attr('font-family','JetBrains Mono,monospace').attr('font-size',10)
+      .attr('text-anchor','middle').attr('dominant-baseline','middle').text('⚠ TENSION');
+  }
+  // pressure labels
+  const ql=(v,xv,anc)=>svg.append('text').attr('x',xv).attr('y',presY+Math.max(q_near,q_far)*qsc+14)
+    .attr('fill',presCol).attr('font-family','JetBrains Mono,monospace').attr('font-size',10)
+    .attr('text-anchor',anc).text(v.toFixed(0)+' kPa');
+  ql(q_near,px(0),'start'); ql(q_far,px(secW),'end');
+
+  // ─ dimensions ─
+  const dimY=py(secH)+presH+presGap+4;
+  const dimX=px(secW)+14;
+  // horizontal
+  svg.append('line').attr('x1',px(0)).attr('y1',dimY).attr('x2',px(secW)).attr('y2',dimY).attr('stroke','rgba(180,190,220,.45)').attr('stroke-width',1);
+  [px(0),px(secW)].forEach(x=>svg.append('line').attr('x1',x).attr('y1',dimY-4).attr('x2',x).attr('y2',dimY+4).attr('stroke','rgba(180,190,220,.45)').attr('stroke-width',1));
+  svg.append('text').attr('x',(px(0)+px(secW))/2).attr('y',dimY+13).attr('fill','rgba(180,190,220,.7)')
+    .attr('font-family','JetBrains Mono,monospace').attr('font-size',9).attr('text-anchor','middle')
+    .text(`${(secW*1000).toFixed(0)} mm`);
+  // vertical
+  svg.append('line').attr('x1',dimX).attr('y1',py(0)).attr('x2',dimX).attr('y2',py(secH)).attr('stroke','rgba(180,190,220,.45)').attr('stroke-width',1);
+  [py(0),py(secH)].forEach(y=>svg.append('line').attr('x1',dimX-4).attr('y1',y).attr('x2',dimX+4).attr('y2',y).attr('stroke','rgba(180,190,220,.45)').attr('stroke-width',1));
+  svg.append('text').attr('x',dimX+14).attr('y',(py(0)+py(secH))/2).attr('fill','rgba(180,190,220,.7)')
+    .attr('font-family','JetBrains Mono,monospace').attr('font-size',9).attr('dominant-baseline','middle')
+    .text(`${(secH*1000).toFixed(0)} mm`);
+
+  // d_eff label
+  svg.append('text').attr('x',px(0)-5).attr('y',yBar).attr('fill','#e85d47')
+    .attr('font-family','JetBrains Mono,monospace').attr('font-size',9).attr('text-anchor','end').attr('dominant-baseline','middle')
+    .text(`d=${(d_eff*1000).toFixed(0)}`);
+
+  // title
+  svg.append('text').attr('x',cw/2).attr('y',20).attr('fill','var(--accent)')
+    .attr('font-family','JetBrains Mono,monospace').attr('font-size',11).attr('font-weight','700').attr('text-anchor','middle')
+    .text(`SECTION — ${inB?'B (WIDTH)':'L (LENGTH)'}`);
+}
+
+// ================================================================
+//  DXF EXPORT — using SDXF classes
+// ================================================================
+function makeDXF(){
+  const c=state.calc;
+  const layers=[
+    new Layer({name:'CONCRETE',color:3}),
+    new Layer({name:'REO',color:1}),
+    new Layer({name:'PRESSURE',color:2}),
+    new Layer({name:'DIMENSIONS',color:4}),
+    new Layer({name:'CONC_FILL',color:8})
+  ];
+  const ents=[];
+
+  const reo={layer:'REO',color:1};
+  const conc={layer:'CONCRETE',color:3};
+  const pres={layer:'PRESSURE',color:2};
+  const dims={layer:'DIMENSIONS',color:4};
+
+  // Concrete infill symbols (seeded random, same as concrete section app)
+  function seededRandom(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function addConcFill(oxv,oyv,W,D,cover){
+    const minS=Math.min(W,D)*0.018,maxS=Math.min(W,D)*0.04,margin=cover*0.6;
+    const rng=seededRandom(Math.round(W*1000+D*7+cover*31));
+    const lo={layer:'CONC_FILL',color:8};
+    const zones=[{x1:W*0.5+margin,y1:margin,x2:W-margin,y2:D*0.5-margin},{x1:margin,y1:D*0.5+margin,x2:W*0.5-margin,y2:D-margin}];
+    zones.forEach(z=>{
+      const zw=z.x2-z.x1,zh=z.y2-z.y1;if(zw<10||zh<10)return;
+      const count=Math.max(4,Math.round((zw*zh)/2500));
+      for(let i=0;i<count;i++){
+        const cx_=oxv+z.x1+rng()*zw,cy_=oyv+z.y1+rng()*zh,sz=minS+rng()*(maxS-minS),kind=rng();
+        if(kind<0.4){const ang=rng()*Math.PI*2;const pts=[];for(let j=0;j<3;j++){const a=ang+j*Math.PI*2/3;pts.push([cx_+sz*Math.cos(a),cy_+sz*Math.sin(a),0]);}ents.push(new PolyLine(pts,{closed:1,...lo}));}
+        else if(kind<0.75){ents.push(new Circle([cx_,cy_,0],sz*0.5+rng()*sz*0.3,lo));}
+        else{const pts=[];for(let j=0;j<4;j++){const a=rng()*Math.PI*2;const d_=sz*(0.4+rng()*0.6);pts.push([cx_+d_*Math.cos(Math.PI/2*j+a*0.3),cy_+d_*Math.sin(Math.PI/2*j+a*0.3),0]);}ents.push(new PolyLine(pts,{closed:1,...lo}));}
+      }
+    });
+  }
+
+  // Draw one section at offset (oxv, oyv) in DXF coords
+  function drawSection(oxv,oyv,secW,secH,col_face,lc,db_main,db_perp,sp,endL,endR,face,d_eff,label,isB){
+    const W=secW*1000, H=secH*1000, cov=c.cover*1000;
+    const db_mm=db_main*1000, dbp_mm=db_perp*1000, sp_mm=sp*1000;
+
+    // Concrete outline
+    ents.push(new PolyLine([[oxv,oyv,0],[oxv+W,oyv,0],[oxv+W,oyv+H,0],[oxv,oyv+H,0]],{closed:1,...conc}));
+    addConcFill(oxv,oyv,W,H,cov);
+
+    // Column stub
+    const cxL_=oxv+W/2-col_face*500, cxR_=oxv+W/2+col_face*500;
+    const stubH_=Math.min(H*0.15,80);
+    ents.push(new PolyLine([[cxL_,oyv+H,0],[cxR_,oyv+H,0],[cxR_,oyv+H+stubH_,0],[cxL_,oyv+H+stubH_,0]],{closed:1,...conc}));
+
+    // ── Bars using slabGeom logic ──
+    const hc_=HOOK_COG[db_mm]||HOOK_COG[16];
+    const baseL=cov+db_mm/2, baseR=W-cov-db_mm/2;
+    const trimL_=(endL!=='none')?bendR(db_mm):0;
+    const trimR_=(endR!=='none')?bendR(db_mm):0;
+    const encrL_=getEncroachment(endL,db_mm), encrR_=getEncroachment(endR,db_mm);
+    const x1bar=baseL+trimL_, x2bar=baseR-trimR_;
+
+    // y of bar centreline (in DXF: y=0 is bottom)
+    const yBar_= face==='bottom' ? cov+db_mm/2 : H-cov-db_mm/2;
+
+    // Main bars (end-on circles) — spaced
+    const nBars=Math.max(1,Math.floor((x2bar-x1bar)/sp_mm)+1);
+    const actSp_=nBars>1?(x2bar-x1bar)/(nBars-1):0;
+    for(let i=0;i<nBars;i++){
+      const xb=oxv+x1bar+i*actSp_;
+      ents.push(new Circle([xb,oyv+yBar_,0],db_mm/2,{...reo}));
+      const pr=db_mm/4;
+      ents.push(new PolyLine([[xb-pr,oyv+yBar_,0],[xb+pr,oyv+yBar_,0]],{closed:1,width:db_mm/2,bulge:-1,...reo}));
+    }
+
+    // ── Cog / hook end treatments — main bars ──
+    if(endL==='cog90'){
+      const cp2=_makeCogDXF(oxv+baseL,oyv+yBar_,db_mm,'left',face);
+      ents.push(new PolyLine(cp2.arc.map(p=>[p[0],p[1],0]),{width:db_mm,...reo}));
+      ents.push(new PolyLine(cp2.tail.map(p=>[p[0],p[1],0]),{width:db_mm,...reo}));
+    } else if(endL==='hook180'){
+      const hp=_makeHookDXF(oxv+x1bar,oyv+yBar_,db_mm,'left',face_dxf);
+      ents.push(new PolyLine(hp.map(p=>[p[0],p[1],0]),{width:db_mm,...reo}));
+    }
+    if(endR==='cog90'){
+      const cp2=_makeCogDXF(oxv+baseR,oyv+yBar_,db_mm,'right',face);
+      ents.push(new PolyLine(cp2.arc.map(p=>[p[0],p[1],0]),{width:db_mm,...reo}));
+      ents.push(new PolyLine(cp2.tail.map(p=>[p[0],p[1],0]),{width:db_mm,...reo}));
+    } else if(endR==='hook180'){
+      const hp=_makeHookDXF(oxv+x2bar,oyv+yBar_,db_mm,'right',face_dxf);
+      ents.push(new PolyLine(hp.map(p=>[p[0],p[1],0]),{width:db_mm,...reo}));
+    }
+
+    // ── Perp bars as wide polyline ──
+    const yPerp_= face==='bottom' ? cov+db_mm+dbp_mm/2 : H-cov-db_mm-dbp_mm/2;
+    // push x inward past cog/hook zones
+    const perpL=Math.max(cov+dbp_mm/2, cov+encrL_+dbp_mm/2);
+    const perpR=Math.min(W-cov-dbp_mm/2, W-cov-encrR_-dbp_mm/2);
+    ents.push(new PolyLine([[oxv+perpL,oyv+yPerp_,0],[oxv+perpR,oyv+yPerp_,0]],{width:dbp_mm,...reo}));
+
+    // ── Pressure diagram below section — strip average for this view ──
+    const q_near_ = isB ? c.qB_toe  : c.qL_toe;
+    const q_far_  = isB ? c.qB_heel : c.qL_heel;
+    const presOY=oyv-80;
+    const maxPH=150;
+    const qsc_=Math.max(q_near_,q_far_,0.1)>0?maxPH/Math.max(q_near_,q_far_):1;
+    ents.push(new PolyLine([
+      [oxv,presOY,0],[oxv,presOY-Math.max(q_near_,0)*qsc_,0],
+      [oxv+W,presOY-Math.max(q_far_,0)*qsc_,0],[oxv+W,presOY,0]
+    ],{closed:1,...pres}));
+    ents.push(new Text(`${q_near_.toFixed(0)} kPa`,[oxv,presOY-Math.max(q_near_,0)*qsc_-30,0],{height:20,...pres}));
+    ents.push(new Text(`${q_far_.toFixed(0)} kPa`,[oxv+W,presOY-Math.max(q_far_,0)*qsc_-30,0],{height:20,...pres}));
+
+    // ── Dimensions ──
+    const dimOY=oyv-200;
+    // Horizontal dim
+    ents.push(new PolyLine([[oxv,dimOY,0],[oxv+W,dimOY,0]],{...dims}));
+    [[oxv,dimOY-15],[oxv,dimOY+15],[oxv+W,dimOY-15],[oxv+W,dimOY+15]].forEach(([x,y])=>
+      ents.push(new PolyLine([[x,y,0],[x,dimOY,0]],{...dims})));
+    ents.push(new Text(`${W.toFixed(0)}`,[oxv+W/2,dimOY-30,0],{height:25,...dims}));
+    // Vertical dim
+    const dimOX=oxv+W+120;
+    ents.push(new PolyLine([[dimOX,oyv,0],[dimOX,oyv+H,0]],{...dims}));
+    [[dimOX-15,oyv],[dimOX+15,oyv],[dimOX-15,oyv+H],[dimOX+15,oyv+H]].forEach(([x,y])=>
+      ents.push(new PolyLine([[dimOX,y,0],[x,y,0]],{...dims})));
+    ents.push(new Text(`${H.toFixed(0)}`,[dimOX+30,oyv+H/2,0],{height:25,...dims}));
+    // Label
+    ents.push(new Text(label,[oxv+W/2,oyv-300,0],{height:30,...dims}));
+  }
+
+  // ── DXF cog/hook helpers (absolute coords) ──
+  function _makeCogDXF(x,y,db,side,face){
+    const r=bendR(db), hc_=HOOK_COG[db]||HOOK_COG[16];
+    const dir=face==='bottom'?1:-1;
+    const cogTail=Math.max(0,hc_.cog90-r);
+    if(side==='left'){
+      const cx_=x+r, cy_=y+dir*r, sA=dir>0?270:90;
+      const arc=arcPts(cx_,cy_,r,sA,180,8);
+      const tail=[[x,y+dir*r],[x,y+dir*(r+cogTail)]];
+      return {arc,tail};
+    } else {
+      const cx_=x-r, cy_=y+dir*r, sA=dir>0?270:90, eA=dir>0?360:0;
+      const arc=arcPts(cx_,cy_,r,sA,eA,8);
+      const tail=[[x,y+dir*r],[x,y+dir*(r+cogTail)]];
+      return {arc,tail};
+    }
+  }
+  function _makeHookDXF(x,y,db,side,face){
+    const r=bendR(db);
+    const dir=face==='bottom'?1:-1;
+    const tail=Math.max(4*db,70);
+    const pts=[];
+    if(side==='left'){
+      const sA=dir>0?270:90,eA=dir>0?90:270;
+      const ap=arcPts(x,y+dir*r,r,sA,eA,16);
+      pts.push(...ap);const lp=ap[ap.length-1];pts.push([lp[0]+tail,lp[1]]);
+    } else {
+      const sA=dir>0?270:90,eA=dir>0?450:-90;
+      const ap=arcPts(x,y+dir*r,r,sA,eA,16);
+      pts.push(...ap);const lp=ap[ap.length-1];pts.push([lp[0]-tail,lp[1]]);
+    }
+    return pts;
+  }
+
+  // B-dir section at x=0
+  drawSection(0,0, c.B,c.D, c.col_b,c.lc_B, c.dbB,c.dbL, c.spB, c.endBL,c.endBR, c.layB, c.d_B, `SECTION B - ${(c.B*1000).toFixed(0)} x ${(c.D*1000).toFixed(0)}`, true);
+  // L-dir section offset to the right
+  const gap=(c.B*1000)*0.6+400;
+  drawSection(c.B*1000+gap,0, c.L,c.D, c.col_d,c.lc_L, c.dbL,c.dbB, c.spL, c.endLL,c.endLR, c.layL, c.d_L, `SECTION L - ${(c.L*1000).toFixed(0)} x ${(c.D*1000).toFixed(0)}`, false);
+
+  const emax=[(c.B+c.L)*1000+gap+600, c.D*1000+600];
+  return new Drawing({layers,entities:ents,extmin:[-200,-400],extmax:emax}).toString();
+}
+
+function exportDXF(){
+  try{
+    const dxf=makeDXF();
+    const blob=new Blob([dxf],{type:'application/dxf'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=`pad_footing_${inp('B')}x${inp('L')}x${inp('D')}.dxf`;
+    a.click();URL.revokeObjectURL(a.href);
+  }catch(e){alert('DXF export error: '+e.message);console.error(e);}
+}
+
+// ================================================================
+//  UPDATE
+// ================================================================
+function update(){
+  try{ state.calc=calculate(); renderResults(state.calc); draw(); }
+  catch(e){ console.error(e); }
+}
+
+// ── wire inputs ──
+document.querySelectorAll('input,select').forEach(el=>{
+  el.addEventListener('input',update);
+  el.addEventListener('change',update);
+});
+
+// ── init ──
+buildBarGrid('bgB','B');
+buildBarGrid('bgL','L');
+update();
+window.addEventListener('resize',draw);
+</script>
+</body>
+  </html>
